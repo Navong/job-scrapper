@@ -3,6 +3,39 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/utils/cn";
 
+// ─── Mermaid diagram renderer ─────────────────────────────────────────────────
+
+function MermaidDiagram({ code }: { code: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ref.current || !code.trim()) return;
+    let cancelled = false;
+    import("mermaid").then(({ default: mermaid }) => {
+      mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "loose" });
+      const id = `mermaid-${Math.random().toString(36).slice(2)}`;
+      mermaid.render(id, code.trim()).then(({ svg }) => {
+        if (!cancelled && ref.current) {
+          ref.current.innerHTML = svg;
+          setError(null);
+        }
+      }).catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : "파싱 오류");
+      });
+    });
+    return () => { cancelled = true; };
+  }, [code]);
+
+  if (!code.trim()) return null;
+  if (error) return (
+    <p className="text-[11px] text-red-400 px-3 py-2 bg-red-50 rounded-xl border border-red-100">
+      Mermaid 오류: {error}
+    </p>
+  );
+  return <div ref={ref} className="overflow-x-auto rounded-xl bg-white border border-gray-100 p-3 [&_svg]:max-w-full" />;
+}
+
 // ─── types ────────────────────────────────────────────────────────────────────
 
 interface LogEntry {
@@ -112,6 +145,8 @@ function ProjectCard({
   const [generatingResume, setGeneratingResume] = useState(false);
   const [techStack, setTechStack] = useState<string[]>(parseTechStack(project.techStack));
   const [techInput, setTechInput] = useState("");
+  const [archMode, setArchMode] = useState<"edit" | "preview">("edit");
+  const [archValue, setArchValue] = useState(project.architectureMermaid ?? "");
   const titleRef = useRef<HTMLInputElement>(null);
   const archRef = useRef<HTMLTextAreaElement>(null);
   const githubRef = useRef<HTMLInputElement>(null);
@@ -254,7 +289,7 @@ function ProjectCard({
               onBlur={(e) => patch({ description: e.target.value })}
               rows={2}
               placeholder="프로젝트 설명을 입력하세요"
-              className="w-full text-[13px] text-gray-700 bg-gray-50 rounded-xl border border-gray-100 px-3 py-2 outline-none focus:border-indigo-200 focus:bg-white resize-none transition"
+              className="w-full text-[13px] text-gray-800 bg-gray-50 rounded-xl border border-gray-100 px-3 py-2 outline-none focus:border-indigo-200 focus:bg-white resize-none transition"
             />
           </div>
 
@@ -278,7 +313,7 @@ function ProjectCard({
                   }
                 }}
                 placeholder="기술 입력 후 Enter"
-                className="flex-1 text-[13px] bg-gray-50 rounded-xl border border-gray-100 px-3 py-1.5 outline-none focus:border-indigo-200 focus:bg-white transition"
+                className="flex-1 text-[13px] text-gray-800 bg-gray-50 rounded-xl border border-gray-100 px-3 py-1.5 outline-none focus:border-indigo-200 focus:bg-white transition"
               />
               <button
                 onClick={() => { if (techInput.trim()) { addTech(techInput.trim()); setTechInput(""); } }}
@@ -297,21 +332,45 @@ function ProjectCard({
               defaultValue={project.githubUrl}
               onBlur={(e) => patch({ githubUrl: e.target.value.trim() })}
               placeholder="https://github.com/..."
-              className="w-full text-[13px] bg-gray-50 rounded-xl border border-gray-100 px-3 py-2 outline-none focus:border-indigo-200 focus:bg-white transition"
+              className="w-full text-[13px] text-gray-800 bg-gray-50 rounded-xl border border-gray-100 px-3 py-2 outline-none focus:border-indigo-200 focus:bg-white transition"
             />
           </div>
 
-          {/* Architecture notes */}
+          {/* Architecture diagram (Mermaid) */}
           <div>
-            <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">아키텍처 다이어그램 / 노트</label>
-            <textarea
-              ref={archRef}
-              defaultValue={project.architectureMermaid}
-              onBlur={(e) => patch({ architectureMermaid: e.target.value })}
-              rows={5}
-              placeholder={`[Browser] → [Next.js]\n  ├── /api/... → [Service]\n  └── [DB]`}
-              className="w-full text-[12px] font-mono text-gray-700 bg-gray-50 rounded-xl border border-gray-100 px-3 py-2 outline-none focus:border-indigo-200 focus:bg-white resize-y transition"
-            />
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide">아키텍처 다이어그램</label>
+              <div className="flex rounded-lg border border-gray-200 overflow-hidden text-[11px] font-medium">
+                <button
+                  onClick={() => setArchMode("edit")}
+                  className={cn("px-2.5 py-0.5 transition-colors", archMode === "edit" ? "bg-indigo-500 text-white" : "text-gray-500 hover:bg-gray-50")}
+                >
+                  편집
+                </button>
+                <button
+                  onClick={() => setArchMode("preview")}
+                  className={cn("px-2.5 py-0.5 transition-colors", archMode === "preview" ? "bg-indigo-500 text-white" : "text-gray-500 hover:bg-gray-50")}
+                >
+                  미리보기
+                </button>
+              </div>
+            </div>
+            {archMode === "edit" ? (
+              <textarea
+                ref={archRef}
+                value={archValue}
+                onChange={(e) => setArchValue(e.target.value)}
+                onBlur={() => patch({ architectureMermaid: archValue })}
+                rows={6}
+                placeholder={`flowchart LR\n  Browser --> NextJS\n  NextJS --> Scraper\n  NextJS --> DB[(SQLite)]`}
+                className="w-full text-[12px] font-mono text-gray-800 bg-gray-50 rounded-xl border border-gray-100 px-3 py-2.5 outline-none focus:border-indigo-200 focus:bg-white resize-y transition"
+              />
+            ) : (
+              <MermaidDiagram code={archValue} />
+            )}
+            <p className="text-[10px] text-gray-400 mt-1">
+              <a href="https://mermaid.js.org/syntax/flowchart.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">Mermaid</a> 문법 지원 (flowchart, sequenceDiagram 등)
+            </p>
           </div>
 
           {/* Resume bullets */}
@@ -389,7 +448,7 @@ function ProjectCard({
                   type="date"
                   defaultValue={project.startedAt ?? ""}
                   onBlur={(e) => patch({ startedAt: e.target.value || null })}
-                  className="text-[12px] bg-gray-50 border border-gray-100 rounded-lg px-2 py-1 outline-none focus:border-indigo-200 transition"
+                  className="text-[12px] text-gray-800 bg-gray-50 border border-gray-100 rounded-lg px-2 py-1 outline-none focus:border-indigo-200 transition"
                 />
               </div>
               <span className="text-gray-400">→</span>
@@ -399,7 +458,7 @@ function ProjectCard({
                   type="date"
                   defaultValue={project.finishedAt ?? ""}
                   onBlur={(e) => patch({ finishedAt: e.target.value || null })}
-                  className="text-[12px] bg-gray-50 border border-gray-100 rounded-lg px-2 py-1 outline-none focus:border-indigo-200 transition"
+                  className="text-[12px] text-gray-800 bg-gray-50 border border-gray-100 rounded-lg px-2 py-1 outline-none focus:border-indigo-200 transition"
                 />
               </div>
               {durationDays !== null && (
@@ -545,7 +604,7 @@ export function ProjectView() {
             onChange={(e) => setNewTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
             placeholder="새 프로젝트 이름 입력 후 Enter"
-            className="flex-1 min-w-0 text-[13px] bg-white border border-gray-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-300 transition"
+            className="flex-1 min-w-0 text-[13px] text-gray-800 bg-white border border-gray-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-300 transition"
           />
           <button
             onClick={handleAdd}
