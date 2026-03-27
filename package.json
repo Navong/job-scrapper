@@ -19,6 +19,7 @@
     "@prisma/adapter-libsql": "^7.5.0",
     "@prisma/client": "^7.5.0",
     "@tailwindcss/typography": "^0.5.19",
+    "@tavily/core": "^0.7.2",
     "axios": "^1.13.6",
     "better-sqlite3": "^12.8.0",
     "cheerio": "^1.2.0",

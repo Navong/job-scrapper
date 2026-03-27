@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ReferencesSection } from "./ReferencesSection";
 
 export function InsightsPanel({ savedCount }: { savedCount: number }) {
   const [open, setOpen] = useState(false);
@@ -68,6 +69,7 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
           )}
 
           {insights && (
+            <>
             <div className="prose prose-sm max-w-none
               [&_h1]:text-[14px] [&_h1]:font-semibold [&_h1]:text-purple-900 [&_h1]:mt-4 [&_h1]:mb-1.5
               [&_h2]:text-[13px] [&_h2]:font-semibold [&_h2]:text-purple-900 [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2:first-child]:mt-0
@@ -84,6 +86,8 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
               [&_blockquote]:border-l-2 [&_blockquote]:border-purple-300 [&_blockquote]:pl-3 [&_blockquote]:text-gray-500 [&_blockquote]:italic">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{insights}</ReactMarkdown>
             </div>
+            <ReferencesSection />
+            </>
           )}
         </div>
       )}
