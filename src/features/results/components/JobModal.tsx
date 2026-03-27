@@ -90,6 +90,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
   const [error, setError] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [clipboardChecked, setClipboardChecked] = useState(false);
+  const [capturing, setCapturing] = useState(false);
 
   // Close on Escape
   useEffect(() => {
@@ -178,6 +179,25 @@ export function JobModal({ job, onClose }: JobModalProps) {
     setUploadedImages((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  async function handleCapture() {
+    setCapturing(true);
+    try {
+      const res = await fetch("/api/screenshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: job.url }),
+      });
+      const d = await res.json();
+      if (d.data) {
+        addImage({ base64: d.data, mimeType: d.mimeType, preview: `data:${d.mimeType};base64,${d.data}` });
+      }
+    } catch {
+      // silently ignore
+    } finally {
+      setCapturing(false);
+    }
+  }
+
   function handleSummarize() {
     if (uploadedImages.length === 0) return;
     setLoading(true);
@@ -235,15 +255,35 @@ export function JobModal({ job, onClose }: JobModalProps) {
           <div className="flex flex-1 min-h-0">
             {/* Left: iframe */}
             <div className="flex-1 border-r border-gray-100 flex flex-col min-w-0">
-              <div className="px-3 py-2 text-[11px] text-gray-400 font-medium border-b border-gray-100 shrink-0">
-                공고 페이지
+              <div className="px-3 py-2 border-b border-gray-100 shrink-0 flex items-center justify-between">
+                <span className="text-[11px] text-gray-400 font-medium">공고 페이지</span>
+                <button
+                  onClick={handleCapture}
+                  disabled={capturing}
+                  className="flex items-center gap-1.5 text-[11px] font-medium text-white bg-purple-500 hover:bg-purple-600 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg px-2.5 py-1 transition-colors"
+                >
+                  {capturing ? (
+                    <span className="animate-pulse">캡처 중...</span>
+                  ) : (
+                    <>📸 캡처</>
+                  )}
+                </button>
               </div>
-              <iframe
-                src={job.url}
-                className="flex-1 w-full border-0"
-                title="Job posting"
-                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-              />
+              {/* Zoomed iframe: scale 0.65 inside a clipping container */}
+              <div className="flex-1 overflow-hidden relative">
+                <iframe
+                  src={job.url}
+                  className="absolute top-0 left-0 border-0"
+                  style={{
+                    width: `${100 / 0.65}%`,
+                    height: `${100 / 0.65}%`,
+                    transform: "scale(0.65)",
+                    transformOrigin: "0 0",
+                  }}
+                  title="Job posting"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                />
+              </div>
             </div>
 
             {/* Right: upload + summary */}
