@@ -4,11 +4,11 @@ import type { JobListing } from "@/shared/types/job";
 interface WantedJob {
   id: number;
   position: string;
-  company_name: string;
-  company: { name: string };
-  address: { location?: string; country_name?: string } | null;
+  company_name: string | null;
+  company: { name: string } | null;
+  address: { location?: string; district?: string } | null;
   due_time: string | null;
-  reward: { formatted_total_reward?: string } | null;
+  reward: { formatted_total?: string } | null;
   tags: { title: string }[];
   experience_level: { min: number; max: number; name?: string } | null;
 }
@@ -38,7 +38,10 @@ export async function fetchWantedApi(
     },
   });
 
-  if (!res.ok) throw new Error(`Wanted API ${res.status}`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Wanted API ${res.status}: ${body.slice(0, 200)}`);
+  }
   const json: WantedApiResponse = await res.json();
 
   const jobs: JobListing[] = (json.data ?? []).map((item) => {
@@ -49,10 +52,10 @@ export async function fetchWantedApi(
       id: String(item.id),
       source: "wanted" as const,
       title: item.position,
-      company: item.company_name ?? item.company?.name ?? "",
+      company: item.company?.name ?? item.company_name ?? "",
       location: item.address?.location ?? null,
       experience,
-      salary: item.reward?.formatted_total_reward ?? null,
+      salary: item.reward?.formatted_total ?? null,
       deadline: item.due_time ? item.due_time.slice(0, 10) : null,
       tags: item.tags?.map((t) => t.title) ?? [],
       url: WANTED.JOB_URL.replace("{id}", String(item.id)),
