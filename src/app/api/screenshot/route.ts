@@ -21,16 +21,13 @@ export async function POST(req: NextRequest) {
     await page.setViewport({ width: 1280, height: 900 });
     await page.setExtraHTTPHeaders({ "Accept-Language": "ko-KR,ko;q=0.9" });
     try {
-      await page.goto(body.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await page.goto(body.url, { waitUntil: "domcontentloaded", timeout: 20000 });
     } catch {
       // Timeout OK — screenshot whatever loaded
     }
-    await new Promise((r) => setTimeout(r, 3000));
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await new Promise((r) => setTimeout(r, 500));
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await new Promise((r) => setTimeout(r, 1200));
 
-    const buf = await page.screenshot({ type: "jpeg", quality: 85, fullPage: true });
+    const buf = await page.screenshot({ type: "jpeg", quality: 80, fullPage: true });
     const base64 = Buffer.from(buf).toString("base64");
     return NextResponse.json({ data: base64, mimeType: "image/jpeg" });
   } finally {
