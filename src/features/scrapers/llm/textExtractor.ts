@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { groq, GROQ_TEXT_MODEL } from "./groqClient";
+import { gemini, GEMINI_FLASH } from "./geminiClient";
 import type { JobListing, SiteSource } from "@/shared/types/job";
 
 const SYSTEM_PROMPT = `You are a Korean job listing data extractor.
@@ -31,16 +31,12 @@ export async function extractJobsFromText(
 ): Promise<JobListing[]> {
   const text = stripHtml(html);
 
-  const message = await groq.chat.completions.create({
-    model: GROQ_TEXT_MODEL,
-    max_tokens: 4096,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: `Site: ${site}\nKeyword: ${keyword}\n\nPage content:\n${text}` },
-    ],
+  const result = await gemini.models.generateContent({
+    model: GEMINI_FLASH,
+    contents: `${SYSTEM_PROMPT}\n\nSite: ${site}\nKeyword: ${keyword}\n\nPage content:\n${text}`,
   });
 
-  const raw = message.choices[0]?.message?.content ?? "";
+  const raw = result.text ?? "";
 
   let parsed: unknown[];
   try {

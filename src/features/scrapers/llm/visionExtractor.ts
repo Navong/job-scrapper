@@ -1,8 +1,6 @@
 import puppeteer from "puppeteer";
-import { anthropic } from "./client";
+import { gemini, GEMINI_FLASH } from "./geminiClient";
 import type { JobListing, SiteSource } from "@/shared/types/job";
-
-const MODEL = process.env.LLM_VISION_MODEL ?? "claude-sonnet-4-6";
 
 const VISION_PROMPT = `This is a screenshot of a Korean job search results page.
 Extract all visible job listings and return ONLY a valid JSON array. No explanation, no markdown fences.
@@ -42,28 +40,20 @@ export async function extractJobsFromScreenshot(
 
   const base64 = screenshotBuffer.toString("base64");
 
-  const message = await anthropic.messages.create({
-    model: MODEL,
-    max_tokens: 4096,
-    messages: [
+  const result = await gemini.models.generateContent({
+    model: GEMINI_FLASH,
+    contents: [
       {
         role: "user",
-        content: [
-          {
-            type: "image",
-            source: { type: "base64", media_type: "image/jpeg", data: base64 },
-          },
-          {
-            type: "text",
-            text: `Site: ${site}\nKeyword: ${keyword}\n\n${VISION_PROMPT}`,
-          },
+        parts: [
+          { inlineData: { mimeType: "image/jpeg", data: base64 } },
+          { text: `Site: ${site}\nKeyword: ${keyword}\n\n${VISION_PROMPT}` },
         ],
       },
     ],
   });
 
-  const raw =
-    message.content[0].type === "text" ? message.content[0].text : "";
+  const raw = result.text ?? "";
 
   let parsed: unknown[];
   try {

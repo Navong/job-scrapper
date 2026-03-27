@@ -25,37 +25,35 @@ function extractDomain(url: string): string {
   }
 }
 
-// English tech keywords to map common Korean tags
-const TAG_MAP: Record<string, string> = {
-  "AI(인공지능)": "AI",
-  "머신러닝": "machine learning",
-  "딥러닝": "deep learning",
-  "자연어처리": "NLP",
-  "백엔드/서버개발": "backend",
-  "데이터엔지니어": "data engineering",
-  "데이터분석": "data analysis",
-  "소프트웨어개발": "software development",
-  "Python": "Python",
-  "RAG": "RAG",
-  "LLM": "LLM",
-  "Docker": "Docker",
-  "Kubernetes": "Kubernetes",
-};
-
-function buildSearchQueries(jobs: { title: string; tags: string }[]): string[] {
-  const rawTags = [...new Set(jobs.flatMap((j) => {
+function getSearchQueries(jobs: { title: string; tags: string }[]): string[] {
+  const tags = [...new Set(jobs.flatMap((j) => {
     try { return JSON.parse(j.tags) as string[]; } catch { return []; }
   }))];
 
-  // Translate Korean tags → English, keep already-English ones
-  const engTags = [...new Set(rawTags.map((t) => TAG_MAP[t] ?? (/^[A-Za-z]/.test(t) ? t : null)).filter(Boolean))].slice(0, 6) as string[];
-  const stack = engTags.length > 0 ? engTags.slice(0, 3).join(" ") : "RAG LLM AI";
+  // Map common Korean tags to English search terms
+  const TAG_MAP: Record<string, string> = {
+    "AI(인공지능)": "AI",
+    "머신러닝": "machine learning",
+    "딥러닝": "deep learning",
+    "자연어처리": "NLP",
+    "백엔드/서버개발": "backend",
+    "데이터엔지니어": "data engineering",
+    "데이터분석": "data analysis",
+    "Python": "Python",
+    "RAG": "RAG",
+    "LLM": "LLM",
+  };
+  const englishTags = [...new Set(
+    tags.map((t) => TAG_MAP[t] ?? t).filter((t) => /^[A-Za-z]/.test(t))
+  )].slice(0, 4).join(" ");
+
+  const firstTitle = jobs[0]?.title ?? "AI engineer";
 
   return [
-    `${stack} open source GitHub project tutorial 2025 2026`,
-    `RAG pipeline LangChain FastAPI production blog post 2026`,
-    `LLM fine-tuning LoRA HuggingFace open source 2025 2026`,
-    `AI agent LangGraph automation GitHub project 2026`,
+    `${englishTags} open source GitHub project 2025 2026`,
+    `RAG LangChain FastAPI GitHub project tutorial 2026`,
+    `LLM fine-tuning LoRA HuggingFace blog tutorial 2025 2026`,
+    `AI agent LangGraph automation project build ${new Date().getFullYear()}`,
   ];
 }
 
@@ -74,7 +72,7 @@ export async function GET() {
       return NextResponse.json({ error: "no_saved_jobs" }, { status: 400 });
     }
 
-    const queries = buildSearchQueries(jobs);
+    const queries = await getSearchQueries(jobs);
     const client = tavily({ apiKey: process.env.TAVILY_API_KEY });
 
     const allResults = await Promise.all(
