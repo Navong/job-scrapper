@@ -17,32 +17,30 @@ function ReferenceCard({ item }: { item: ReferenceItem }) {
       href={item.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex flex-col gap-2 rounded-xl border border-gray-100 bg-white p-3.5 hover:border-purple-200 hover:shadow-sm transition-all"
+      className="group flex items-start gap-3 rounded-xl border border-gray-100 bg-white p-3.5 hover:border-purple-200 hover:shadow-sm transition-all sm:flex-col sm:gap-2"
     >
-      {/* Badge + domain */}
-      <div className="flex items-center justify-between gap-2">
-        <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${cfg.color}`}>
-          {cfg.icon} {cfg.label}
-        </span>
-        <span className="text-[11px] text-gray-400 truncate">{item.source}</span>
-      </div>
-
-      {/* Title */}
-      <p className="text-[13px] font-semibold text-gray-800 leading-snug line-clamp-2 group-hover:text-purple-700 transition-colors">
-        {item.title}
-      </p>
-
-      {/* Excerpt */}
-      {item.excerpt && (
-        <p className="text-[12px] text-gray-500 leading-relaxed line-clamp-2">
-          {item.excerpt}
-        </p>
-      )}
-
-      {/* Link hint */}
-      <span className="mt-auto text-[11px] text-purple-400 font-medium group-hover:text-purple-600">
-        열기 ↗
+      {/* Icon pill — left side on mobile, top on desktop */}
+      <span className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium ${cfg.color}`}>
+        {cfg.icon} {cfg.label}
       </span>
+
+      <div className="flex-1 min-w-0 flex flex-col gap-1">
+        {/* Title */}
+        <p className="text-[13px] font-semibold text-gray-800 leading-snug line-clamp-2 group-hover:text-purple-700 transition-colors">
+          {item.title}
+        </p>
+
+        {/* Excerpt — hidden on mobile to save space, visible on desktop */}
+        {item.excerpt && (
+          <p className="hidden sm:block text-[12px] text-gray-500 leading-relaxed line-clamp-2">
+            {item.excerpt}
+          </p>
+        )}
+
+        <span className="text-[11px] text-purple-400 font-medium group-hover:text-purple-600">
+          {item.source} ↗
+        </span>
+      </div>
     </a>
   );
 }
@@ -85,13 +83,15 @@ export function ReferencesSection() {
       </div>
 
       {state === "loading" && (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="rounded-xl border border-gray-100 bg-white p-3.5 flex flex-col gap-2 animate-pulse">
-              <div className="h-3 w-16 rounded bg-gray-100" />
-              <div className="h-3.5 w-full rounded bg-gray-100" />
-              <div className="h-3.5 w-4/5 rounded bg-gray-100" />
-              <div className="h-3 w-full rounded bg-gray-50" />
+            <div key={i} className="rounded-xl border border-gray-100 bg-white p-3.5 flex items-start gap-3 animate-pulse">
+              <div className="h-6 w-14 rounded-lg bg-gray-100 shrink-0" />
+              <div className="flex-1 flex flex-col gap-2">
+                <div className="h-3.5 w-full rounded bg-gray-100" />
+                <div className="h-3.5 w-4/5 rounded bg-gray-100" />
+                <div className="h-3 w-24 rounded bg-gray-50" />
+              </div>
             </div>
           ))}
         </div>
@@ -109,7 +109,7 @@ export function ReferencesSection() {
       )}
 
       {state === "done" && items.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {items.map((item, i) => <ReferenceCard key={i} item={item} />)}
         </div>
       )}
