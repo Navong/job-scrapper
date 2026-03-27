@@ -1,0 +1,179 @@
+import { NextRequest, NextResponse } from "next/server";
+import puppeteer from "puppeteer";
+import * as cheerio from "cheerio";
+import { anthropic } from "@/features/scrapers/llm/client";
+import { httpClient } from "@/features/scrapers/httpClient";
+import { prisma } from "@/lib/prisma";
+
+const SUMMARIZE_PROMPT = `채용공고를 한국어로 간결하게 요약하세요. 없는 항목은 생략하세요.
+
+## 회사 소개
+## 담당 업무
+## 자격 요건
+## 우대 사항
+## 복리후생 · 근무 조건
+
+항목당 핵심만 bullet(-)로 3~5줄 이내로 작성하세요.`;
+
+interface PageData {
+  text: string;
+  images: { data: string; media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp" }[];
+}
+
+/** Use Puppeteer to render the page, extract text + all embedded content images */
+async function extractPageData(url: string): Promise<PageData> {
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.setExtraHTTPHeaders({ "Accept-Language": "ko-KR,ko;q=0.9" });
+    await page.goto(url, { waitUntil: "networkidle2", timeout: 30000 });
+    // Scroll to bottom to trigger lazy loading
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await new Promise((r) => setTimeout(r, 3000));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await new Promise((r) => setTimeout(r, 500));
+
+    // Extract DOM text from main frame
+    const mainText = await page.evaluate(() => {
+      document.querySelectorAll(
+        "script, style, nav, header, footer, [class*='gnb'], [class*='header'], [class*='footer'], [class*='navigation'], [id*='nav'], [id*='header'], [id*='footer'], [class*='ad-'], [id*='ad-']"
+      ).forEach((el) => el.remove());
+      return document.body.innerText;
+    });
+
+    // Also extract text from child frames (e.g. JobKorea embeds job description in an iframe)
+    const frameTexts: string[] = [];
+    for (const frame of page.frames()) {
+      if (frame === page.mainFrame()) continue;
+      const frameUrl = frame.url();
+      if (!frameUrl || frameUrl.startsWith("about:") || frameUrl.includes("criteo") || frameUrl.includes("adnxs")) continue;
+      try {
+        const ft = await frame.evaluate(() => document.body?.innerText ?? "");
+        if (ft.trim().length > 100) frameTexts.push(ft.trim());
+      } catch { /* cross-origin frame — skip */ }
+    }
+
+    const text = [mainText, ...frameTexts].join("\n\n---\n\n");
+
+    // Collect content images from all frames (main + iframes)
+    const allFrames = [page.mainFrame(), ...page.frames().filter(f => f !== page.mainFrame())];
+    const imgUrls: string[] = [];
+    for (const frame of allFrames) {
+      try {
+        const frameImgs: string[] = await frame.evaluate(() =>
+          Array.from(document.querySelectorAll("img"))
+            .map((img) => img.src || img.getAttribute("data-src") || "")
+            .filter((src) => src.startsWith("http"))
+        );
+        imgUrls.push(...frameImgs);
+      } catch { /* cross-origin */ }
+    }
+
+    // Download images — prefer tall/large ones (job description images, e.g. CorpEditor)
+    const seen = new Set<string>();
+    const images: PageData["images"] = [];
+    for (const imgUrl of imgUrls) {
+      if (seen.has(imgUrl)) continue;
+      seen.add(imgUrl);
+      try {
+        const res = await fetch(imgUrl);
+        if (!res.ok) continue;
+        const contentType = res.headers.get("content-type") ?? "";
+        if (!contentType.includes("image")) continue;
+        const mediaType = contentType.includes("png") ? "image/png"
+          : contentType.includes("gif") ? "image/gif"
+          : contentType.includes("webp") ? "image/webp"
+          : "image/jpeg";
+        const buf = Buffer.from(await res.arrayBuffer());
+        // Only include images > 30KB (skip icons/thumbnails/trackers)
+        if (buf.length < 30 * 1024) continue;
+        images.push({ data: buf.toString("base64"), media_type: mediaType });
+        if (images.length >= 4) break;
+      } catch { /* skip */ }
+    }
+
+    return { text: text.replace(/\n{3,}/g, "\n\n").trim(), images };
+  } finally {
+    await browser.close();
+  }
+}
+
+/** Fallback: static HTML text only */
+async function extractStaticText(url: string, title: string, company: string): Promise<string> {
+  try {
+    const { data: html } = await httpClient.get<string>(url);
+    const $ = cheerio.load(html);
+    $("script, style, nav, header, footer").remove();
+    return $("body").text().replace(/\s+/g, " ").trim().slice(0, 8000);
+  } catch {
+    return `직무: ${title}\n회사: ${company}`;
+  }
+}
+
+async function summarize(data: PageData): Promise<string> {
+  const imageContent = data.images.map((img) => ({
+    type: "image" as const,
+    source: { type: "base64" as const, media_type: img.media_type, data: img.data },
+  }));
+
+  const message = await anthropic.messages.create({
+    model: "claude-sonnet-4-6",
+    max_tokens: 1000,
+    messages: [
+      {
+        role: "user",
+        content: [
+          ...imageContent,
+          {
+            type: "text",
+            text: `위 스크린샷들과 아래 텍스트를 모두 참고하여 채용공고를 요약해주세요. 스크린샷에 보이는 이미지나 PDF 내용도 반드시 포함하세요.\n\n${SUMMARIZE_PROMPT}\n\n--- 페이지 텍스트 ---\n${data.text.slice(0, 8000)}`,
+          },
+        ],
+      },
+    ],
+  });
+  return message.content[0].type === "text" ? message.content[0].text : "";
+}
+
+export async function POST(req: NextRequest) {
+  let body: { url: string; title: string; company: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  if (!body.url) {
+    return NextResponse.json({ error: "url is required" }, { status: 400 });
+  }
+
+  // Check cache
+  const cached = await prisma.job.findUnique({ where: { url: body.url }, select: { summary: true } });
+  if (cached?.summary) {
+    return NextResponse.json({ summary: cached.summary, cached: true });
+  }
+
+  let pageData: PageData;
+  let usedFallback = false;
+
+  try {
+    pageData = await extractPageData(body.url);
+  } catch (e) {
+    console.warn("[Summarize] Puppeteer failed, using static fallback:", e);
+    const text = await extractStaticText(body.url, body.title, body.company);
+    pageData = { text, images: [] };
+    usedFallback = true;
+  }
+
+  try {
+    const summary = await summarize(pageData);
+    // Persist to cache (update if exists, ignore if not — job may not be in DB yet)
+    await prisma.job.updateMany({ where: { url: body.url }, data: { summary } });
+    return NextResponse.json({ summary, usedFallback });
+  } catch {
+    return NextResponse.json({ error: "요약 생성에 실패했습니다." }, { status: 500 });
+  }
+}
