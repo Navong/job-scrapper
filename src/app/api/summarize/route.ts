@@ -145,7 +145,16 @@ async function summarize(data: PageData): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { url: string; title: string; company: string; imageData?: string; imageMimeType?: string };
+  let body: {
+    url: string;
+    title: string;
+    company: string;
+    // New multi-image format
+    images?: { data: string; mimeType: string }[];
+    // Legacy single-image format (kept for compatibility)
+    imageData?: string;
+    imageMimeType?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -155,8 +164,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "url is required" }, { status: 400 });
   }
 
+  // Normalise to multi-image array
+  const uploadedImages: PageData["images"] = body.images
+    ? body.images.map((img) => ({
+        data: img.data,
+        media_type: (img.mimeType ?? "image/png") as PageData["images"][number]["media_type"],
+      }))
+    : body.imageData
+    ? [{ data: body.imageData, media_type: (body.imageMimeType ?? "image/png") as PageData["images"][number]["media_type"] }]
+    : [];
+
+  const hasUploadedImages = uploadedImages.length > 0;
+
   // Check cache (skip for user-uploaded images — always re-summarize)
-  if (!body.imageData) {
+  if (!hasUploadedImages) {
     const cached = await prisma.job.findUnique({ where: { url: body.url }, select: { summary: true } });
     if (cached?.summary) {
       return NextResponse.json({ summary: cached.summary, cached: true });
@@ -166,12 +187,11 @@ export async function POST(req: NextRequest) {
   let pageData: PageData;
   let usedFallback = false;
 
-  // If user uploaded a screenshot (Saramin), skip Puppeteer entirely
-  if (body.imageData) {
-    const mimeType = (body.imageMimeType ?? "image/png") as PageData["images"][number]["media_type"];
+  // If user uploaded screenshots, skip Puppeteer entirely
+  if (hasUploadedImages) {
     pageData = {
       text: `채용공고 제목: ${body.title}\n회사명: ${body.company}`,
-      images: [{ data: body.imageData, media_type: mimeType }],
+      images: uploadedImages,
     };
   } else {
     // Normalize Saramin relay URLs → direct job view URL (relay/view hangs Puppeteer)
