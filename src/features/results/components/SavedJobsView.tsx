@@ -21,7 +21,7 @@ export function SavedJobsView() {
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState<string>("");
   const [page, setPage] = useState(1);
-  const { seed } = useSaved();
+  const { seed, isSaved } = useSaved();
 
   useEffect(() => {
     setLoading(true);
@@ -36,6 +36,7 @@ export function SavedJobsView() {
       .finally(() => setLoading(false));
   }, [source, page, seed]);
 
+  const visibleJobs = (data?.jobs ?? []).filter((j) => isSaved(j.url));
   const totalPages = data ? Math.ceil(data.total / 21) : 1;
 
   return (
@@ -54,13 +55,13 @@ export function SavedJobsView() {
           ))}
         </Select>
         {data && (
-          <p className="text-sm text-gray-500">저장된 채용공고 {data.total}건</p>
+          <p className="text-sm text-gray-500">저장된 채용공고 {visibleJobs.length}건</p>
         )}
       </div>
 
       {loading ? (
         <div className="flex justify-center py-16"><Spinner className="h-8 w-8" /></div>
-      ) : data?.jobs.length === 0 ? (
+      ) : visibleJobs.length === 0 ? (
         <div className="py-16 text-center text-gray-500">
           <p>저장된 채용공고가 없습니다.</p>
           <p className="text-sm">검색을 통해 채용공고를 수집해보세요.</p>
@@ -68,7 +69,7 @@ export function SavedJobsView() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data?.jobs.map((job) => <JobCard key={job.id} job={job} />)}
+            {visibleJobs.map((job) => <JobCard key={job.id} job={job} />)}
           </div>
           {totalPages > 1 && (
             <div className="flex justify-center gap-2 pt-2">
