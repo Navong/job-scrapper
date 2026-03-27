@@ -15,6 +15,10 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
   function analyze() {
     if (insights) { setOpen((o) => !o); return; }
     setOpen(true);
+    runAnalysis();
+  }
+
+  function runAnalysis() {
     setLoading(true);
     setError(null);
     fetch("/api/insights")
@@ -36,17 +40,27 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
   return (
     <div className="rounded-2xl border border-purple-100 bg-purple-50/60 overflow-hidden">
       {/* Header button */}
-      <button
-        onClick={analyze}
-        className="w-full flex items-center gap-2.5 px-5 py-3.5 text-left hover:bg-purple-50 transition-colors"
-      >
-        <span className="text-purple-500 text-base">✦</span>
-        <span className="text-sm font-semibold text-purple-800">AI 인사이트 분석</span>
-        {!loading && insights && (
-          <span className="text-[11px] text-purple-400 font-normal">공고 {jobCount}건 기반</span>
+      <div className="flex items-center">
+        <button
+          onClick={analyze}
+          className="flex-1 flex items-center gap-2.5 px-5 py-3.5 text-left hover:bg-purple-50 transition-colors"
+        >
+          <span className="text-purple-500 text-base">✦</span>
+          <span className="text-sm font-semibold text-purple-800">AI 인사이트 분석</span>
+          {!loading && insights && (
+            <span className="text-[11px] text-purple-400 font-normal">공고 {jobCount}건 기반</span>
+          )}
+          <span className="ml-auto text-purple-400 text-sm">{open ? "▲" : "▼"}</span>
+        </button>
+        {insights && !loading && (
+          <button
+            onClick={(e) => { e.stopPropagation(); setOpen(true); runAnalysis(); }}
+            className="shrink-0 mr-4 text-[11px] font-medium text-purple-500 hover:text-purple-700 border border-purple-200 hover:border-purple-300 rounded-lg px-2.5 py-1 transition-colors"
+          >
+            재분석
+          </button>
         )}
-        <span className="ml-auto text-purple-400 text-sm">{open ? "▲" : "▼"}</span>
-      </button>
+      </div>
 
       {/* Body */}
       {open && (
