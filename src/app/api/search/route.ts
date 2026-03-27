@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { scrapeJobKorea } from "@/features/scrapers/jobkorea/scraper";
 import { scrapeSaramin } from "@/features/scrapers/saramin/scraper";
 import { scrapeKowork } from "@/features/scrapers/kowork/scraper";
+import { scrapeWanted } from "@/features/scrapers/wanted/scraper";
 import { scraperCache } from "@/features/scrapers/cache";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -16,6 +17,7 @@ const scrapers: Record<SiteSource, (params: SearchParams) => Promise<ScraperResp
   jobkorea: scrapeJobKorea,
   saramin: scrapeSaramin,
   kowork: scrapeKowork,
+  wanted: scrapeWanted,
 };
 
 async function upsertJobs(jobs: JobListing[]) {

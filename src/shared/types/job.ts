@@ -1,4 +1,4 @@
-export type SiteSource = "jobkorea" | "saramin" | "kowork";
+export type SiteSource = "jobkorea" | "saramin" | "kowork" | "wanted";
 export type ParseMethod = "selector" | "llm-text" | "llm-vision";
 
 export interface JobListing {
