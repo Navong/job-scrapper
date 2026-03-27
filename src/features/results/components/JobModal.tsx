@@ -198,43 +198,38 @@ export function JobModal({ job, onClose }: JobModalProps) {
             <div className="flex items-center gap-2 mb-4">
               <span className="text-purple-500 text-base">✦</span>
               <span className="text-sm font-semibold text-gray-800">AI 요약</span>
-              <span className="text-[11px] text-gray-400 font-normal">Claude Sonnet 분석</span>
+              <span className="text-[11px] text-gray-400 font-normal">
+                {isSaramin && !summary ? "공고 스크린샷을 업로드하세요" : "Claude Sonnet 분석"}
+              </span>
             </div>
 
             {/* Saramin: upload flow */}
             {isSaramin && !summary && !loading && (
-              <div className="flex flex-col gap-4">
-                <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-[13px] text-amber-700">
-                  사람인 공고는 로그인이 필요해 자동 분석이 불가합니다.<br />
-                  공고 페이지의 <strong>스크린샷을 업로드</strong>하면 AI가 요약해드립니다.
-                </div>
-
-                {!uploadedImage ? (
-                  <UploadZone onFile={handleFile} />
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    <img
-                      src={uploadedImage.preview}
-                      alt="업로드된 스크린샷"
-                      className="rounded-xl border border-gray-100 max-h-48 object-cover w-full"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setUploadedImage(null)}
-                        className="text-[12px] text-gray-400 hover:text-gray-600 border border-gray-200 rounded-lg px-3 py-1.5"
-                      >
-                        다시 선택
-                      </button>
-                      <button
-                        onClick={handleSummarize}
-                        className="flex-1 text-[13px] font-medium text-white bg-purple-500 hover:bg-purple-600 rounded-lg px-4 py-1.5 transition-colors"
-                      >
-                        ✦ 요약하기
-                      </button>
-                    </div>
+              !uploadedImage ? (
+                <UploadZone onFile={handleFile} />
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <img
+                    src={uploadedImage.preview}
+                    alt="업로드된 스크린샷"
+                    className="rounded-xl border border-gray-100 max-h-56 object-contain w-full bg-gray-50"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setUploadedImage(null)}
+                      className="text-[12px] text-gray-400 hover:text-gray-600 border border-gray-200 rounded-lg px-3 py-1.5"
+                    >
+                      다시 선택
+                    </button>
+                    <button
+                      onClick={handleSummarize}
+                      className="flex-1 text-[13px] font-medium text-white bg-purple-500 hover:bg-purple-600 rounded-lg px-4 py-2 transition-colors"
+                    >
+                      ✦ 요약하기
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )
             )}
 
             {loading && (
