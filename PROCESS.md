@@ -104,6 +104,55 @@ A Next.js 15 fullstack app that scrapes three Korean job sites simultaneously, p
 
 ---
 
+## Phase 9 — AI Summarizer (`/api/summarize`)
+
+- **Puppeteer** renders each job page, scrolls to trigger lazy loading, extracts DOM text from main frame + child iframes
+- **JobKorea CorpEditor images**: job description embedded as a single tall image (`file2.jobkorea.co.kr/Net/Mng/DownImage/CorpEditor`) inside `GI_Read_Comt_Ifrm` — extracted by collecting `<img>` srcs from all frames, downloading images >30KB (up to 4), sending to Claude multimodal
+- **Saramin** blocks Puppeteer (relay/view URLs require session, continuous analytics requests prevent `networkidle2`) → use `domcontentloaded` + normalize relay URL to `/zf_user/jobs/view?rec_idx={id}`
+- **Wanted** is a React SPA → fetch `wanted.co.kr/api/v4/jobs/{id}` JSON API directly (no Puppeteer), maps `detail.intro/main_tasks/requirements/preferred_points/benefits` to structured text
+- **Cache**: `summary` column on `Job` model; `GET /api/summarize?url=` for cache-only check; `POST /api/summarize` saves after generation; skips re-summarize on cache hit unless images uploaded
+- `claude-sonnet-4-6`, `max_tokens: 1000`, prompt asks for 3–5 bullets per section in Korean
+
+---
+
+## Phase 10 — Saramin Screenshot Upload
+
+- Saramin jobs can't be auto-scraped → modal shows screenshot upload flow
+- **Wide modal layout** (`max-w-6xl`): left panel = embedded iframe (scaled to 65% via CSS transform), right panel = upload + AI summary
+- **Multi-screenshot**: `UploadZone` accepts `multiple` files; thumbnails grid with per-image remove; sends `images[]` array to `/api/summarize`
+- **Clipboard auto-load**: `navigator.clipboard.read()` on modal open; `paste` event listener for Ctrl+V; appends to image list
+- **Capture button**: `navigator.mediaDevices.getDisplayMedia({ preferCurrentTab: true })` — client-side tab capture, one frame grabbed then stream stopped immediately; no server round-trip
+
+---
+
+## Phase 11 — Insights & References
+
+- `GET /api/insights` — fetches saved jobs with non-null summaries, sends to `claude-sonnet-4-6` for portfolio project recommendations + skill gap analysis
+- `GET /api/insights/references` — pure keyword logic (Korean→English tag map), 4 hardcoded Tavily search queries, returns up to 12 deduplicated GitHub/blog results
+- `InsightsPanel.tsx` — collapsible purple panel in SavedJobsView; "재분석" button re-runs without toggling panel
+- `ReferencesSection.tsx` — 2-column card grid with source type badges (GitHub/Blog/Tutorial)
+- Markdown rendering: `react-markdown` + `remark-gfm` + `@tailwindcss/typography`; descendant selectors `[&_h2]` override typography defaults to small sizes
+
+---
+
+## Phase 12 — Wanted Scraper
+
+- **Tier 1**: `GET wanted.co.kr/api/v4/jobs?country=kr&query={keyword}&...` — JSON API, maps `company.name`, `address.location`, `reward.formatted_total`, `experience_level.name`, `tags[].title`
+- **`country=kr` is required** — API returns 422 without it
+- **Tier 2 fallback**: LLM vision screenshot (Wanted is a React SPA, HTML scraping yields nothing)
+- Job URL: `wanted.co.kr/wd/{id}`; site color: rose/pink
+
+---
+
+## Phase 13 — UX Polish
+
+- **Favorite button in modal** (`useSaved` context) — star/unsave in footer of both Saramin wide layout and regular modal
+- **SavedJobsView unsave fix** — filter displayed jobs by `isSaved(url)` reactively; cards disappear immediately on unsave without refetch
+- **State reset per job** — `useEffect` on `job.url` resets all modal state when job changes
+- **LLM migration**: `textExtractor` + `visionExtractor` migrated from Claude to Gemini Flash 2.0 (`gemini-2.0-flash`) via `@google/genai`; references route removed LLM entirely (pure string logic)
+
+---
+
 ## Key Decisions & Lessons Learned
 
 | Decision | Reason |
@@ -114,3 +163,9 @@ A Next.js 15 fullstack app that scrapes three Korean job sites simultaneously, p
 | `Promise.allSettled` in search route | One site failing shouldn't block results from the others |
 | LLM fallback as tier 2+3 | Scraper selectors break when sites update; LLM provides a resilient backup |
 | Korean UI text | All three sites are Korean; user confirmed Korean-only output |
+| Saramin iframe embed | No X-Frame-Options headers → can be embedded; used for in-modal job preview |
+| `getDisplayMedia` for capture | Cross-origin iframe DOM inaccessible; Puppeteer blocked by Saramin bot detection → browser tab capture is the only reliable client-side option |
+| Wanted `country=kr` required | API returns 422 without it; discovered by inspecting the error response body |
+| Wanted JSON API over Puppeteer | `/api/v4/jobs/{id}` returns fully structured `detail.*` fields — faster, more reliable than rendering the React SPA |
+| `isSaved` filter in SavedJobsView | `job.saved` is stale after toggle; filter by live context state so unsave removes card immediately |
+| `[&_tag]` descendant vs `[&>tag]` direct child | Direct child selectors miss bold/italic inside list items — descendant selectors required for prose overrides |
