@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/utils/cn";
@@ -22,10 +22,69 @@ function MetaItem({ icon, text }: { icon: string; text: string }) {
   );
 }
 
+function UploadZone({
+  onFile,
+}: {
+  onFile: (base64: string, mimeType: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function processFile(file: File) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result as string;
+      const [header, base64] = result.split(",");
+      const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/png";
+      onFile(base64, mimeType);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  const onDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file?.type.startsWith("image/")) processFile(file);
+  }, []);
+
+  return (
+    <div
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+      onClick={() => inputRef.current?.click()}
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-10 cursor-pointer transition-colors",
+        dragging ? "border-blue-400 bg-blue-50" : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+      )}
+    >
+      <span className="text-4xl">📸</span>
+      <div className="text-center">
+        <p className="text-sm font-medium text-gray-700">스크린샷을 드래그하거나 클릭해서 업로드</p>
+        <p className="text-xs text-gray-400 mt-1">PNG, JPG, WEBP 지원</p>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) processFile(file);
+        }}
+      />
+    </div>
+  );
+}
+
 export function JobModal({ job, onClose }: JobModalProps) {
+  const isSaramin = job.url.includes("saramin.co.kr");
+
   const [summary, setSummary] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isSaramin);
   const [error, setError] = useState(false);
+  const [uploadedImage, setUploadedImage] = useState<{ base64: string; mimeType: string; preview: string } | null>(null);
 
   // Close on Escape
   useEffect(() => {
@@ -40,8 +99,9 @@ export function JobModal({ job, onClose }: JobModalProps) {
     return () => { document.body.style.overflow = ""; };
   }, []);
 
-  // Fetch summary on mount
+  // Auto-fetch for non-Saramin jobs
   useEffect(() => {
+    if (isSaramin) return;
     fetch("/api/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -51,23 +111,49 @@ export function JobModal({ job, onClose }: JobModalProps) {
       .then((d) => setSummary(d.summary ?? null))
       .catch(() => setError(true))
       .finally(() => setLoading(false));
-  }, [job.url, job.title, job.company]);
+  }, [job.url, job.title, job.company, isSaramin]);
+
+  function handleFile(base64: string, mimeType: string) {
+    const preview = `data:${mimeType};base64,${base64}`;
+    setUploadedImage({ base64, mimeType, preview });
+  }
+
+  function handleSummarize() {
+    if (!uploadedImage) return;
+    setLoading(true);
+    setError(false);
+    fetch("/api/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: job.url,
+        title: job.title,
+        company: job.company,
+        imageData: uploadedImage.base64,
+        imageMimeType: uploadedImage.mimeType,
+      }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.error) setError(true);
+        else setSummary(d.summary ?? null);
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }
 
   const hasMeta = job.location || job.experience || job.salary || job.deadline;
   const accentClass = SITE_ACCENT_CLASSES[job.source];
 
   return (
-    /* Backdrop */
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
       onClick={onClose}
     >
-      {/* Modal */}
       <div
         className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top accent strip */}
         <div className={cn("h-1 w-full shrink-0", accentClass)} />
 
         {/* Header */}
@@ -76,22 +162,16 @@ export function JobModal({ job, onClose }: JobModalProps) {
             <div className="mb-2">
               <SourceBadge source={job.source} parseMethod={job.parseMethod} />
             </div>
-            <h2 className="text-base font-semibold text-gray-900 leading-snug">
-              {job.title}
-            </h2>
+            <h2 className="text-base font-semibold text-gray-900 leading-snug">{job.title}</h2>
             <p className="mt-1 text-sm text-gray-500">{job.company}</p>
           </div>
-          <button
-            onClick={onClose}
-            className="shrink-0 mt-0.5 text-gray-400 hover:text-gray-600 transition-colors text-xl leading-none"
-          >
+          <button onClick={onClose} className="shrink-0 mt-0.5 text-gray-400 hover:text-gray-600 transition-colors text-xl leading-none">
             ✕
           </button>
         </div>
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto">
-          {/* Meta + tags */}
           {(hasMeta || job.tags.length > 0) && (
             <div className="px-6 py-4 border-b border-gray-100 flex flex-col gap-3">
               {hasMeta && (
@@ -105,10 +185,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
               {job.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {job.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-lg bg-gray-50 border border-gray-100 px-2.5 py-0.5 text-[12px] font-medium text-gray-600"
-                    >
+                    <span key={tag} className="rounded-lg bg-gray-50 border border-gray-100 px-2.5 py-0.5 text-[12px] font-medium text-gray-600">
                       {tag}
                     </span>
                   ))}
@@ -117,13 +194,48 @@ export function JobModal({ job, onClose }: JobModalProps) {
             </div>
           )}
 
-          {/* AI Summary section */}
           <div className="px-6 py-5">
             <div className="flex items-center gap-2 mb-4">
               <span className="text-purple-500 text-base">✦</span>
               <span className="text-sm font-semibold text-gray-800">AI 요약</span>
               <span className="text-[11px] text-gray-400 font-normal">Claude Sonnet 분석</span>
             </div>
+
+            {/* Saramin: upload flow */}
+            {isSaramin && !summary && !loading && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-[13px] text-amber-700">
+                  사람인 공고는 로그인이 필요해 자동 분석이 불가합니다.<br />
+                  공고 페이지의 <strong>스크린샷을 업로드</strong>하면 AI가 요약해드립니다.
+                </div>
+
+                {!uploadedImage ? (
+                  <UploadZone onFile={handleFile} />
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <img
+                      src={uploadedImage.preview}
+                      alt="업로드된 스크린샷"
+                      className="rounded-xl border border-gray-100 max-h-48 object-cover w-full"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setUploadedImage(null)}
+                        className="text-[12px] text-gray-400 hover:text-gray-600 border border-gray-200 rounded-lg px-3 py-1.5"
+                      >
+                        다시 선택
+                      </button>
+                      <button
+                        onClick={handleSummarize}
+                        className="flex-1 text-[13px] font-medium text-white bg-purple-500 hover:bg-purple-600 rounded-lg px-4 py-1.5 transition-colors"
+                      >
+                        ✦ 요약하기
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {loading && (
               <div className="flex flex-col gap-2.5">
@@ -134,7 +246,9 @@ export function JobModal({ job, onClose }: JobModalProps) {
                     style={{ width: `${w}%`, animationDelay: `${i * 80}ms` }}
                   />
                 ))}
-                <p className="text-xs text-purple-400 mt-1 animate-pulse">페이지를 렌더링하고 AI로 분석 중입니다...</p>
+                <p className="text-xs text-purple-400 mt-1 animate-pulse">
+                  {isSaramin ? "스크린샷을 AI로 분석 중입니다..." : "페이지를 렌더링하고 AI로 분석 중입니다..."}
+                </p>
               </div>
             )}
 
@@ -163,10 +277,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
-          <button
-            onClick={onClose}
-            className="text-sm text-gray-400 hover:text-gray-600 transition-colors"
-          >
+          <button onClick={onClose} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
             닫기
           </button>
           <a

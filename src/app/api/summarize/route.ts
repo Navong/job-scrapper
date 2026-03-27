@@ -30,7 +30,11 @@ async function extractPageData(url: string): Promise<PageData> {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 900 });
     await page.setExtraHTTPHeaders({ "Accept-Language": "ko-KR,ko;q=0.9" });
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
+    try {
+      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    } catch {
+      // Timeout is OK — extract whatever has loaded so far
+    }
     // Wait for JS rendering + lazy loading
     await new Promise((r) => setTimeout(r, 4000));
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -141,7 +145,7 @@ async function summarize(data: PageData): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { url: string; title: string; company: string };
+  let body: { url: string; title: string; company: string; imageData?: string; imageMimeType?: string };
   try {
     body = await req.json();
   } catch {
@@ -151,34 +155,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "url is required" }, { status: 400 });
   }
 
-  // Check cache (use original URL as key)
-  const cached = await prisma.job.findUnique({ where: { url: body.url }, select: { summary: true } });
-  if (cached?.summary) {
-    return NextResponse.json({ summary: cached.summary, cached: true });
-  }
-
-  // Normalize Saramin relay URLs → direct job view URL (relay/view hangs Puppeteer)
-  let fetchUrl = body.url;
-  if (fetchUrl.includes("saramin.co.kr") && fetchUrl.includes("relay/view")) {
-    const recIdx = new URL(fetchUrl).searchParams.get("rec_idx");
-    if (recIdx) fetchUrl = `https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=${recIdx}`;
+  // Check cache (skip for user-uploaded images — always re-summarize)
+  if (!body.imageData) {
+    const cached = await prisma.job.findUnique({ where: { url: body.url }, select: { summary: true } });
+    if (cached?.summary) {
+      return NextResponse.json({ summary: cached.summary, cached: true });
+    }
   }
 
   let pageData: PageData;
   let usedFallback = false;
 
-  try {
-    pageData = await extractPageData(fetchUrl);
-  } catch (e) {
-    console.warn("[Summarize] Puppeteer failed, using static fallback:", e);
-    const text = await extractStaticText(fetchUrl, body.title, body.company);
-    pageData = { text, images: [] };
-    usedFallback = true;
+  // If user uploaded a screenshot (Saramin), skip Puppeteer entirely
+  if (body.imageData) {
+    const mimeType = (body.imageMimeType ?? "image/png") as PageData["images"][number]["media_type"];
+    pageData = {
+      text: `채용공고 제목: ${body.title}\n회사명: ${body.company}`,
+      images: [{ data: body.imageData, media_type: mimeType }],
+    };
+  } else {
+    // Normalize Saramin relay URLs → direct job view URL (relay/view hangs Puppeteer)
+    let fetchUrl = body.url;
+    if (fetchUrl.includes("saramin.co.kr") && fetchUrl.includes("relay/view")) {
+      const recIdx = new URL(fetchUrl).searchParams.get("rec_idx");
+      if (recIdx) fetchUrl = `https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=${recIdx}`;
+    }
+
+    try {
+      pageData = await extractPageData(fetchUrl);
+    } catch (e) {
+      console.warn("[Summarize] Puppeteer failed, using static fallback:", e);
+      const text = await extractStaticText(fetchUrl, body.title, body.company);
+      pageData = { text, images: [] };
+      usedFallback = true;
+    }
   }
 
   try {
     const summary = await summarize(pageData);
-    // Persist to cache (update if exists, ignore if not — job may not be in DB yet)
     await prisma.job.updateMany({ where: { url: body.url }, data: { summary } });
     return NextResponse.json({ summary, usedFallback });
   } catch {
