@@ -37,3 +37,35 @@ model InsightsCache {
   jobCount    Int
   updatedAt   DateTime @updatedAt
 }
+
+model Project {
+  id                   String       @id @default(cuid())
+  title                String
+  status               String       @default("planning")
+  description          String       @default("")
+  techStack            String       @default("")
+  architectureMermaid  String       @default("")
+  githubUrl            String       @default("")
+  resumeBullets        String       @default("")
+  totalMinutes         Int          @default(0)
+  importSource         String?
+  insightsFingerprint  String?
+  startedAt            String?
+  finishedAt           String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  logs                 ProjectLog[]
+
+  @@index([status])
+  @@index([updatedAt])
+}
+
+model ProjectLog {
+  id        String   @id @default(cuid())
+  projectId String
+  content   String
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
