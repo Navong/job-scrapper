@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type html2canvasType from "html2canvas";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/utils/cn";
@@ -91,6 +92,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [clipboardChecked, setClipboardChecked] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // Close on Escape
   useEffect(() => {
@@ -180,28 +182,25 @@ export function JobModal({ job, onClose }: JobModalProps) {
   }
 
   async function handleCapture() {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
     setCapturing(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const stream = await (navigator.mediaDevices as any).getDisplayMedia({
-        video: true,
-        preferCurrentTab: true, // Chrome: auto-selects current tab, skips picker
+      const iframeDoc = iframe.contentDocument ?? iframe.contentWindow?.document;
+      if (!iframeDoc) throw new Error("no doc");
+      // Dynamically import so it's client-side only
+      const html2canvas = (await import("html2canvas")).default as typeof html2canvasType;
+      const canvas = await html2canvas(iframeDoc.body, {
+        useCORS: true,
+        allowTaint: true,
+        scale: 1,
+        logging: false,
       });
-      const video = document.createElement("video");
-      video.srcObject = stream;
-      await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); });
-      await video.play();
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext("2d")!.drawImage(video, 0, 0);
-      stream.getTracks().forEach((t: MediaStreamTrack) => t.stop());
       const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-      const [header, base64] = dataUrl.split(",");
-      const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/jpeg";
-      addImage({ base64, mimeType, preview: dataUrl });
+      const base64 = dataUrl.split(",")[1];
+      addImage({ base64, mimeType: "image/jpeg", preview: dataUrl });
     } catch {
-      // User cancelled or permission denied — silently ignore
+      // silently ignore
     } finally {
       setCapturing(false);
     }
@@ -281,7 +280,8 @@ export function JobModal({ job, onClose }: JobModalProps) {
               {/* Zoomed iframe: scale 0.65 inside a clipping container */}
               <div className="flex-1 overflow-hidden relative">
                 <iframe
-                  src={job.url}
+                  ref={iframeRef}
+                  src={`/api/proxy?url=${encodeURIComponent(job.url)}`}
                   className="absolute top-0 left-0 border-0"
                   style={{
                     width: `${100 / 0.65}%`,
@@ -290,7 +290,6 @@ export function JobModal({ job, onClose }: JobModalProps) {
                     transformOrigin: "0 0",
                   }}
                   title="Job posting"
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
                 />
               </div>
             </div>
