@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { anthropic } from "@/features/scrapers/llm/client";
+import { groq, GROQ_TEXT_MODEL } from "@/features/scrapers/llm/groqClient";
 
 const INSIGHTS_PROMPT = `다음은 지원자가 저장한 채용공고들의 요약입니다. 한국어로 간결하게 답하세요.
 
@@ -25,8 +25,8 @@ export async function GET() {
     .map((j, i) => `### ${i + 1}. ${j.title} @ ${j.company}\n${j.summary}`)
     .join("\n\n---\n\n");
 
-  const message = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
+  const message = await groq.chat.completions.create({
+    model: GROQ_TEXT_MODEL,
     max_tokens: 1200,
     messages: [
       {
@@ -36,6 +36,6 @@ export async function GET() {
     ],
   });
 
-  const insights = message.content[0].type === "text" ? message.content[0].text : "";
+  const insights = message.choices[0]?.message?.content ?? "";
   return NextResponse.json({ insights, jobCount: jobs.length });
 }

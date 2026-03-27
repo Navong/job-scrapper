@@ -1,8 +1,6 @@
 import * as cheerio from "cheerio";
-import { anthropic } from "./client";
+import { groq, GROQ_TEXT_MODEL } from "./groqClient";
 import type { JobListing, SiteSource } from "@/shared/types/job";
-
-const MODEL = process.env.LLM_TEXT_MODEL ?? "claude-haiku-4-5-20251001";
 
 const SYSTEM_PROMPT = `You are a Korean job listing data extractor.
 Given the text content of a job search results page, extract all visible job listings.
@@ -33,20 +31,16 @@ export async function extractJobsFromText(
 ): Promise<JobListing[]> {
   const text = stripHtml(html);
 
-  const message = await anthropic.messages.create({
-    model: MODEL,
+  const message = await groq.chat.completions.create({
+    model: GROQ_TEXT_MODEL,
     max_tokens: 4096,
-    system: SYSTEM_PROMPT,
     messages: [
-      {
-        role: "user",
-        content: `Site: ${site}\nKeyword: ${keyword}\n\nPage content:\n${text}`,
-      },
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Site: ${site}\nKeyword: ${keyword}\n\nPage content:\n${text}` },
     ],
   });
 
-  const raw =
-    message.content[0].type === "text" ? message.content[0].text : "";
+  const raw = message.choices[0]?.message?.content ?? "";
 
   let parsed: unknown[];
   try {

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { tavily } from "@tavily/core";
 import { prisma } from "@/lib/prisma";
-import { anthropic } from "@/features/scrapers/llm/client";
 
 export interface ReferenceItem {
   title: string;
@@ -26,40 +25,37 @@ function extractDomain(url: string): string {
   }
 }
 
-async function getSearchQueries(jobs: { title: string; tags: string }[]): Promise<string[]> {
-  const tags = [...new Set(jobs.flatMap((j) => {
+// English tech keywords to map common Korean tags
+const TAG_MAP: Record<string, string> = {
+  "AI(인공지능)": "AI",
+  "머신러닝": "machine learning",
+  "딥러닝": "deep learning",
+  "자연어처리": "NLP",
+  "백엔드/서버개발": "backend",
+  "데이터엔지니어": "data engineering",
+  "데이터분석": "data analysis",
+  "소프트웨어개발": "software development",
+  "Python": "Python",
+  "RAG": "RAG",
+  "LLM": "LLM",
+  "Docker": "Docker",
+  "Kubernetes": "Kubernetes",
+};
+
+function buildSearchQueries(jobs: { title: string; tags: string }[]): string[] {
+  const rawTags = [...new Set(jobs.flatMap((j) => {
     try { return JSON.parse(j.tags) as string[]; } catch { return []; }
-  }))].slice(0, 20);
-  const titles = jobs.map((j) => j.title).slice(0, 5).join(" / ");
+  }))];
 
-  try {
-    const msg = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 200,
-      messages: [{
-        role: "user",
-        content: `Based on these job titles and tags, generate 4 English search queries to find relevant GitHub projects AND blog posts/tutorials published in 2025-2026. Mix GitHub and blog sources.
+  // Translate Korean tags → English, keep already-English ones
+  const engTags = [...new Set(rawTags.map((t) => TAG_MAP[t] ?? (/^[A-Za-z]/.test(t) ? t : null)).filter(Boolean))].slice(0, 6) as string[];
+  const stack = engTags.length > 0 ? engTags.slice(0, 3).join(" ") : "RAG LLM AI";
 
-Job titles: ${titles}
-Tags: ${tags.join(", ")}
-
-Return ONLY 4 search queries, one per line, no numbering or explanation.`,
-      }],
-    });
-    const text = msg.content[0].type === "text" ? msg.content[0].text : "";
-    const queries = text.split("\n").map((q) => q.trim()).filter(Boolean).slice(0, 4);
-    if (queries.length > 0) return queries;
-  } catch (e) {
-    console.warn("[References] Claude query generation failed, using fallback:", e instanceof Error ? e.message : e);
-  }
-
-  // Fallback: use English-only queries relevant to AI/ML engineering roles
-  const firstTitle = titles.split("/")[0]?.trim() ?? "AI engineer";
   return [
-    `RAG pipeline LangChain FastAPI site:github.com 2026`,
-    `LLM fine-tuning LoRA HuggingFace site:github.com 2025 2026`,
-    `AI agent LangGraph automation site:github.com 2026`,
-    `"${firstTitle}" site:github.com`,
+    `${stack} open source GitHub project tutorial 2025 2026`,
+    `RAG pipeline LangChain FastAPI production blog post 2026`,
+    `LLM fine-tuning LoRA HuggingFace open source 2025 2026`,
+    `AI agent LangGraph automation GitHub project 2026`,
   ];
 }
 
@@ -78,7 +74,7 @@ export async function GET() {
       return NextResponse.json({ error: "no_saved_jobs" }, { status: 400 });
     }
 
-    const queries = await getSearchQueries(jobs);
+    const queries = buildSearchQueries(jobs);
     const client = tavily({ apiKey: process.env.TAVILY_API_KEY });
 
     const allResults = await Promise.all(
@@ -87,7 +83,6 @@ export async function GET() {
           maxResults: 4,
           searchDepth: "basic",
           includeAnswer: false,
-          includeDomains: ["github.com"],
         }).catch((e) => { console.warn("[References] Tavily search failed:", e?.message); return { results: [] }; })
       )
     );
