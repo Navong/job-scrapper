@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { JobCard } from "./JobCard";
+import { InsightsPanel } from "./InsightsPanel";
 import { Spinner } from "@/components/ui/Spinner";
 import { Select } from "@/components/ui/Select";
 import { useSaved } from "../context/SavedContext";
@@ -39,6 +40,8 @@ export function SavedJobsView() {
 
   return (
     <div className="space-y-4">
+      <InsightsPanel savedCount={data?.total ?? 0} />
+
       <div className="flex items-center gap-3">
         <Select
           value={source}
