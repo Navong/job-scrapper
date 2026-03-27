@@ -69,8 +69,9 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
 
           {insights && (
             <div className="prose prose-sm max-w-none
+              [&_h1]:text-[14px] [&_h1]:font-semibold [&_h1]:text-purple-900 [&_h1]:mt-4 [&_h1]:mb-1.5
               [&_h2]:text-[13px] [&_h2]:font-semibold [&_h2]:text-purple-900 [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2:first-child]:mt-0
-              [&_h3]:text-[13px] [&_h3]:font-semibold [&_h3]:text-gray-800 [&_h3]:mt-3 [&_h3]:mb-1
+              [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-gray-700 [&_h3]:mt-3 [&_h3]:mb-1
               [&_ul]:mt-1 [&_ul]:mb-3 [&_ul]:pl-5
               [&_ol]:mt-1 [&_ol]:mb-3 [&_ol]:pl-5
               [&_li]:text-[13px] [&_li]:text-gray-700 [&_li]:leading-relaxed [&_li]:mb-1
