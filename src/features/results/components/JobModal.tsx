@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type html2canvasType from "html2canvas";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/utils/cn";
 import { SITE_ACCENT_CLASSES } from "@/shared/constants/sites";
 import { SourceBadge } from "./SourceBadge";
+import { useSaved } from "../context/SavedContext";
 import type { JobListing } from "@/shared/types/job";
 
 interface JobModalProps {
@@ -85,6 +85,8 @@ function UploadZone({ onFiles }: { onFiles: (images: UploadedImage[]) => void })
 
 export function JobModal({ job, onClose }: JobModalProps) {
   const isSaramin = job.url.includes("saramin.co.kr");
+  const { isSaved, toggle } = useSaved();
+  const saved = isSaved(job.url) || !!job.saved;
 
   const [summary, setSummary] = useState<string | null>(null);
   const [loading, setLoading] = useState(!isSaramin);
@@ -92,7 +94,25 @@ export function JobModal({ job, onClose }: JobModalProps) {
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [clipboardChecked, setClipboardChecked] = useState(false);
   const [capturing, setCapturing] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // Reset all state when job changes
+  useEffect(() => {
+    setSummary(null);
+    setLoading(!isSaramin);
+    setError(false);
+    setUploadedImages([]);
+    setClipboardChecked(false);
+    setCapturing(false);
+  }, [job.url, isSaramin]);
+
+  // Load cached summary for Saramin on open
+  useEffect(() => {
+    if (!isSaramin) return;
+    fetch(`/api/summarize?url=${encodeURIComponent(job.url)}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.summary) setSummary(d.summary); })
+      .catch(() => {});
+  }, [job.url, isSaramin]);
 
   // Close on Escape
   useEffect(() => {
@@ -182,25 +202,28 @@ export function JobModal({ job, onClose }: JobModalProps) {
   }
 
   async function handleCapture() {
-    const iframe = iframeRef.current;
-    if (!iframe) return;
     setCapturing(true);
     try {
-      const iframeDoc = iframe.contentDocument ?? iframe.contentWindow?.document;
-      if (!iframeDoc) throw new Error("no doc");
-      // Dynamically import so it's client-side only
-      const html2canvas = (await import("html2canvas")).default as typeof html2canvasType;
-      const canvas = await html2canvas(iframeDoc.body, {
-        useCORS: true,
-        allowTaint: true,
-        scale: 1,
-        logging: false,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const stream = await (navigator.mediaDevices as any).getDisplayMedia({
+        video: true,
+        preferCurrentTab: true, // Chrome: auto-selects current tab, skips picker
       });
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); });
+      await video.play();
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d")!.drawImage(video, 0, 0);
+      stream.getTracks().forEach((t: MediaStreamTrack) => t.stop());
       const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-      const base64 = dataUrl.split(",")[1];
-      addImage({ base64, mimeType: "image/jpeg", preview: dataUrl });
+      const [header, base64] = dataUrl.split(",");
+      const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/jpeg";
+      addImage({ base64, mimeType, preview: dataUrl });
     } catch {
-      // silently ignore
+      // User cancelled or permission denied — silently ignore
     } finally {
       setCapturing(false);
     }
@@ -280,8 +303,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
               {/* Zoomed iframe: scale 0.65 inside a clipping container */}
               <div className="flex-1 overflow-hidden relative">
                 <iframe
-                  ref={iframeRef}
-                  src={`/api/proxy?url=${encodeURIComponent(job.url)}`}
+                  src={job.url}
                   className="absolute top-0 left-0 border-0"
                   style={{
                     width: `${100 / 0.65}%`,
@@ -290,6 +312,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
                     transformOrigin: "0 0",
                   }}
                   title="Job posting"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
                 />
               </div>
             </div>
@@ -384,9 +407,22 @@ export function JobModal({ job, onClose }: JobModalProps) {
 
           {/* Footer */}
           <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
-            <button onClick={onClose} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
-              닫기
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={onClose} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
+                닫기
+              </button>
+              <button
+                onClick={() => toggle(job)}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors",
+                  saved
+                    ? "border-yellow-300 bg-yellow-50 text-yellow-600 hover:bg-yellow-100"
+                    : "border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-600"
+                )}
+              >
+                {saved ? "★ 저장됨" : "☆ 저장"}
+              </button>
+            </div>
             <a
               href={job.url}
               target="_blank"
@@ -499,9 +535,22 @@ export function JobModal({ job, onClose }: JobModalProps) {
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
-          <button onClick={onClose} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
-            닫기
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
+              닫기
+            </button>
+            <button
+              onClick={() => toggle(job)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors",
+                saved
+                  ? "border-yellow-300 bg-yellow-50 text-yellow-600 hover:bg-yellow-100"
+                  : "border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-600"
+              )}
+            >
+              {saved ? "★ 저장됨" : "☆ 저장"}
+            </button>
+          </div>
           <a
             href={job.url}
             target="_blank"

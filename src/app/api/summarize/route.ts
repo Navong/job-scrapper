@@ -144,6 +144,13 @@ async function summarize(data: PageData): Promise<string> {
   return message.content[0].type === "text" ? message.content[0].text : "";
 }
 
+export async function GET(req: NextRequest) {
+  const url = req.nextUrl.searchParams.get("url");
+  if (!url) return NextResponse.json({ summary: null });
+  const cached = await prisma.job.findUnique({ where: { url }, select: { summary: true } });
+  return NextResponse.json({ summary: cached?.summary ?? null });
+}
+
 export async function POST(req: NextRequest) {
   let body: {
     url: string;
