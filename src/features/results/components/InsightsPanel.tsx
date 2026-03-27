@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 export function InsightsPanel({ savedCount }: { savedCount: number }) {
   const [open, setOpen] = useState(false);
@@ -75,8 +76,12 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
               [&_li]:text-[13px] [&_li]:text-gray-700 [&_li]:leading-relaxed [&_li]:mb-1
               [&_p]:text-[13px] [&_p]:text-gray-700 [&_p]:leading-relaxed
               [&_strong]:text-gray-800 [&_strong]:font-semibold
-              [&_hr]:border-purple-100 [&_hr]:my-3">
-              <ReactMarkdown>{insights}</ReactMarkdown>
+              [&_hr]:border-purple-100 [&_hr]:my-3
+              [&_table]:w-full [&_table]:text-[12px] [&_table]:border-collapse
+              [&_th]:text-left [&_th]:font-semibold [&_th]:text-gray-700 [&_th]:border-b [&_th]:border-purple-100 [&_th]:py-1.5 [&_th]:pr-3
+              [&_td]:text-gray-600 [&_td]:border-b [&_td]:border-gray-50 [&_td]:py-1.5 [&_td]:pr-3 [&_td]:align-top
+              [&_blockquote]:border-l-2 [&_blockquote]:border-purple-300 [&_blockquote]:pl-3 [&_blockquote]:text-gray-500 [&_blockquote]:italic">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{insights}</ReactMarkdown>
             </div>
           )}
         </div>

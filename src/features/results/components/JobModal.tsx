@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/utils/cn";
 import { SITE_ACCENT_CLASSES } from "@/shared/constants/sites";
 import { SourceBadge } from "./SourceBadge";
@@ -153,7 +154,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
                 [&_p]:text-[13px] [&_p]:text-gray-600 [&_p]:leading-relaxed
                 [&_hr]:border-gray-100 [&_hr]:my-3
                 [&_strong]:text-gray-700 [&_strong]:font-semibold">
-                <ReactMarkdown>{summary}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{summary}</ReactMarkdown>
               </div>
             )}
           </div>
