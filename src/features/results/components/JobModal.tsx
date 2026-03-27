@@ -182,17 +182,26 @@ export function JobModal({ job, onClose }: JobModalProps) {
   async function handleCapture() {
     setCapturing(true);
     try {
-      const res = await fetch("/api/screenshot", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: job.url }),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const stream = await (navigator.mediaDevices as any).getDisplayMedia({
+        video: true,
+        preferCurrentTab: true, // Chrome: auto-selects current tab, skips picker
       });
-      const d = await res.json();
-      if (d.data) {
-        addImage({ base64: d.data, mimeType: d.mimeType, preview: `data:${d.mimeType};base64,${d.data}` });
-      }
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); });
+      await video.play();
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d")!.drawImage(video, 0, 0);
+      stream.getTracks().forEach((t: MediaStreamTrack) => t.stop());
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      const [header, base64] = dataUrl.split(",");
+      const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/jpeg";
+      addImage({ base64, mimeType, preview: dataUrl });
     } catch {
-      // silently ignore
+      // User cancelled or permission denied — silently ignore
     } finally {
       setCapturing(false);
     }
