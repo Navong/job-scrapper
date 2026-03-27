@@ -56,10 +56,10 @@ Return ONLY 4 search queries, one per line, no numbering or explanation.`,
   // Fallback: use English-only queries relevant to AI/ML engineering roles
   const firstTitle = titles.split("/")[0]?.trim() ?? "AI engineer";
   return [
-    `RAG pipeline LangChain FastAPI open source GitHub project 2026`,
-    `LLM fine-tuning LoRA HuggingFace tutorial blog 2025 2026`,
-    `AI agent automation LangGraph open source GitHub 2026`,
-    `"${firstTitle}" project portfolio build tutorial 2026`,
+    `RAG pipeline LangChain FastAPI site:github.com 2026`,
+    `LLM fine-tuning LoRA HuggingFace site:github.com 2025 2026`,
+    `AI agent LangGraph automation site:github.com 2026`,
+    `"${firstTitle}" site:github.com`,
   ];
 }
 
@@ -87,6 +87,7 @@ export async function GET() {
           maxResults: 4,
           searchDepth: "basic",
           includeAnswer: false,
+          includeDomains: ["github.com"],
         }).catch((e) => { console.warn("[References] Tavily search failed:", e?.message); return { results: [] }; })
       )
     );
