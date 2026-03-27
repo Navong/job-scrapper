@@ -427,7 +427,7 @@ function ProjectCard({
                 onChange={(e) => setLogInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addLog(); } }}
                 placeholder="문제 상황 또는 해결 방법 입력 후 Enter"
-                className="flex-1 text-[13px] bg-gray-50 rounded-xl border border-gray-100 px-3 py-1.5 outline-none focus:border-amber-200 focus:bg-white transition"
+                className="flex-1 text-[13px] text-gray-800 bg-gray-50 rounded-xl border border-gray-100 px-3 py-1.5 outline-none focus:border-amber-200 focus:bg-white transition"
               />
               <button
                 onClick={addLog}
