@@ -107,6 +107,36 @@ async function extractPageData(url: string): Promise<PageData> {
   }
 }
 
+/** Wanted: fetch structured job detail from their JSON API */
+async function extractWantedText(url: string): Promise<string | null> {
+  try {
+    const match = url.match(/wanted\.co\.kr\/wd\/(\d+)/);
+    if (!match) return null;
+    const id = match[1];
+    const res = await fetch(`https://www.wanted.co.kr/api/v4/jobs/${id}`, {
+      headers: {
+        "Accept": "application/json",
+        "Referer": "https://www.wanted.co.kr/",
+        "x-wanted-locale": "ko",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const job = data.job ?? data;
+    const detail = job.detail ?? {};
+    const parts: string[] = [];
+    if (detail.intro)             parts.push(`## 회사 소개\n${detail.intro}`);
+    if (detail.main_tasks)        parts.push(`## 담당 업무\n${detail.main_tasks}`);
+    if (detail.requirements)      parts.push(`## 자격 요건\n${detail.requirements}`);
+    if (detail.preferred_points)  parts.push(`## 우대 사항\n${detail.preferred_points}`);
+    if (detail.benefits)          parts.push(`## 복리후생\n${detail.benefits}`);
+    return parts.join("\n\n");
+  } catch {
+    return null;
+  }
+}
+
 /** Fallback: static HTML text only */
 async function extractStaticText(url: string, title: string, company: string): Promise<string> {
   try {
@@ -199,6 +229,13 @@ export async function POST(req: NextRequest) {
     pageData = {
       text: `채용공고 제목: ${body.title}\n회사명: ${body.company}`,
       images: uploadedImages,
+    };
+  } else if (body.url.includes("wanted.co.kr/wd/")) {
+    // Wanted: use their JSON API directly — no Puppeteer needed
+    const text = await extractWantedText(body.url);
+    pageData = {
+      text: text ?? `채용공고 제목: ${body.title}\n회사명: ${body.company}`,
+      images: [],
     };
   } else {
     // Normalize Saramin relay URLs → direct job view URL (relay/view hangs Puppeteer)
