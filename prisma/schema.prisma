@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Job {
+  id          String   @id @default(cuid())
+  source      String
+  externalId  String?
+  title       String
+  company     String
+  location    String?
+  experience  String?
+  salary      String?
+  deadline    String?
+  tags        String   @default("[]")
+  url         String   @unique
+  postedAt    String?
+  scrapedAt   DateTime @default(now())
+  parseMethod String   @default("selector")
+  saved       Boolean  @default(false)
+  summary     String?
+
+  @@index([source])
+  @@index([scrapedAt])
+  @@index([saved])
+}
