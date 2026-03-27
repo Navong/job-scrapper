@@ -15,13 +15,13 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
   function analyze() {
     if (insights) { setOpen((o) => !o); return; }
     setOpen(true);
-    runAnalysis();
+    runAnalysis(false);
   }
 
-  function runAnalysis() {
+  function runAnalysis(force: boolean) {
     setLoading(true);
     setError(null);
-    fetch("/api/insights")
+    fetch(`/api/insights${force ? "?force=true" : ""}`)
       .then((r) => r.json())
       .then((d) => {
         if (d.error === "no_summaries") {
@@ -54,7 +54,7 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
         </button>
         {insights && !loading && (
           <button
-            onClick={(e) => { e.stopPropagation(); setOpen(true); runAnalysis(); }}
+            onClick={(e) => { e.stopPropagation(); setOpen(true); runAnalysis(true); }}
             className="shrink-0 mr-4 text-[11px] font-medium text-purple-500 hover:text-purple-700 border border-purple-200 hover:border-purple-300 rounded-lg px-2.5 py-1 transition-colors"
           >
             재분석

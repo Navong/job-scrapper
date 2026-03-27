@@ -29,3 +29,11 @@ model Job {
   @@index([scrapedAt])
   @@index([saved])
 }
+
+model InsightsCache {
+  id          Int      @id @default(1)
+  fingerprint String
+  insights    String
+  jobCount    Int
+  updatedAt   DateTime @updatedAt
+}
