@@ -22,11 +22,7 @@ function MetaItem({ icon, text }: { icon: string; text: string }) {
   );
 }
 
-function UploadZone({
-  onFile,
-}: {
-  onFile: (base64: string, mimeType: string) => void;
-}) {
+function UploadZone({ onFile }: { onFile: (base64: string, mimeType: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -55,24 +51,19 @@ function UploadZone({
       onDrop={onDrop}
       onClick={() => inputRef.current?.click()}
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-10 cursor-pointer transition-colors",
+        "flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 cursor-pointer transition-colors",
         dragging ? "border-blue-400 bg-blue-50" : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
       )}
     >
       <span className="text-4xl">📸</span>
       <div className="text-center">
-        <p className="text-sm font-medium text-gray-700">스크린샷을 드래그하거나 클릭해서 업로드</p>
-        <p className="text-xs text-gray-400 mt-1">PNG, JPG, WEBP 지원</p>
+        <p className="text-sm font-medium text-gray-700">클릭하거나 드래그해서 업로드</p>
+        <p className="text-xs text-gray-400 mt-1">
+          또는 <kbd className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 font-mono text-[11px]">Ctrl+V</kbd> 로 클립보드에서 붙여넣기
+        </p>
       </div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) processFile(file);
-        }}
+      <input ref={inputRef} type="file" accept="image/*" className="hidden"
+        onChange={(e) => { const file = e.target.files?.[0]; if (file) processFile(file); }}
       />
     </div>
   );
@@ -85,6 +76,7 @@ export function JobModal({ job, onClose }: JobModalProps) {
   const [loading, setLoading] = useState(!isSaramin);
   const [error, setError] = useState(false);
   const [uploadedImage, setUploadedImage] = useState<{ base64: string; mimeType: string; preview: string } | null>(null);
+  const [clipboardChecked, setClipboardChecked] = useState(false);
 
   // Close on Escape
   useEffect(() => {
@@ -98,6 +90,56 @@ export function JobModal({ job, onClose }: JobModalProps) {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = ""; };
   }, []);
+
+  // Auto-read clipboard on open for Saramin + listen for paste
+  useEffect(() => {
+    if (!isSaramin) return;
+
+    async function readClipboard() {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imageType = item.types.find((t) => t.startsWith("image/"));
+          if (imageType) {
+            const blob = await item.getType(imageType);
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              const result = e.target?.result as string;
+              const [header, base64] = result.split(",");
+              const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/png";
+              handleFile(base64, mimeType);
+            };
+            reader.readAsDataURL(blob);
+            break;
+          }
+        }
+      } catch {
+        // Permission denied or no image — silently ignore
+      } finally {
+        setClipboardChecked(true);
+      }
+    }
+
+    readClipboard();
+
+    function onPaste(e: ClipboardEvent) {
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
+      if (!item) return;
+      const blob = item.getAsFile();
+      if (!blob) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const result = ev.target?.result as string;
+        const [header, base64] = result.split(",");
+        const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/png";
+        handleFile(base64, mimeType);
+      };
+      reader.readAsDataURL(blob);
+    }
+
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [isSaramin]);
 
   // Auto-fetch for non-Saramin jobs
   useEffect(() => {
@@ -206,7 +248,9 @@ export function JobModal({ job, onClose }: JobModalProps) {
             {/* Saramin: upload flow */}
             {isSaramin && !summary && !loading && (
               !uploadedImage ? (
-                <UploadZone onFile={handleFile} />
+                !clipboardChecked
+                  ? <p className="text-[12px] text-gray-400 animate-pulse text-center py-6">클립보드 확인 중...</p>
+                  : <UploadZone onFile={handleFile} />
               ) : (
                 <div className="flex flex-col gap-3">
                   <img
