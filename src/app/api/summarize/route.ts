@@ -30,10 +30,11 @@ async function extractPageData(url: string): Promise<PageData> {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 900 });
     await page.setExtraHTTPHeaders({ "Accept-Language": "ko-KR,ko;q=0.9" });
-    await page.goto(url, { waitUntil: "networkidle2", timeout: 30000 });
-    // Scroll to bottom to trigger lazy loading
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
+    // Wait for JS rendering + lazy loading
+    await new Promise((r) => setTimeout(r, 4000));
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await new Promise((r) => setTimeout(r, 3000));
+    await new Promise((r) => setTimeout(r, 1000));
     await page.evaluate(() => window.scrollTo(0, 0));
     await new Promise((r) => setTimeout(r, 500));
 
@@ -150,20 +151,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "url is required" }, { status: 400 });
   }
 
-  // Check cache
+  // Check cache (use original URL as key)
   const cached = await prisma.job.findUnique({ where: { url: body.url }, select: { summary: true } });
   if (cached?.summary) {
     return NextResponse.json({ summary: cached.summary, cached: true });
+  }
+
+  // Normalize Saramin relay URLs → direct job view URL (relay/view hangs Puppeteer)
+  let fetchUrl = body.url;
+  if (fetchUrl.includes("saramin.co.kr") && fetchUrl.includes("relay/view")) {
+    const recIdx = new URL(fetchUrl).searchParams.get("rec_idx");
+    if (recIdx) fetchUrl = `https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=${recIdx}`;
   }
 
   let pageData: PageData;
   let usedFallback = false;
 
   try {
-    pageData = await extractPageData(body.url);
+    pageData = await extractPageData(fetchUrl);
   } catch (e) {
     console.warn("[Summarize] Puppeteer failed, using static fallback:", e);
-    const text = await extractStaticText(body.url, body.title, body.company);
+    const text = await extractStaticText(fetchUrl, body.title, body.company);
     pageData = { text, images: [] };
     usedFallback = true;
   }
