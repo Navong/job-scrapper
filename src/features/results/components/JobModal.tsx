@@ -284,8 +284,8 @@ export function JobModal({ job, onClose }: JobModalProps) {
 
           {/* Two-panel body */}
           <div className="flex flex-1 min-h-0">
-            {/* Left: iframe */}
-            <div className="flex-1 border-r border-gray-100 flex flex-col min-w-0">
+            {/* Left: iframe — hidden on mobile */}
+            <div className="hidden md:flex flex-1 border-r border-gray-100 flex-col min-w-0">
               <div className="px-3 py-2 border-b border-gray-100 shrink-0 flex items-center justify-between">
                 <span className="text-[11px] text-gray-400 font-medium">공고 페이지</span>
                 <button
@@ -317,10 +317,29 @@ export function JobModal({ job, onClose }: JobModalProps) {
               </div>
             </div>
 
-            {/* Right: upload + summary */}
-            <div className="w-[380px] shrink-0 flex flex-col min-h-0">
-              <div className="px-4 py-2 text-[11px] text-gray-400 font-medium border-b border-gray-100 shrink-0 flex items-center gap-1.5">
-                <span className="text-purple-500">✦</span> AI 요약
+            {/* Right: upload + summary — full-width on mobile */}
+            <div className="w-full md:w-[380px] shrink-0 flex flex-col min-h-0">
+              <div className="px-4 py-2 border-b border-gray-100 shrink-0 flex items-center gap-1.5">
+                <span className="text-purple-500 text-[11px]">✦</span>
+                <span className="text-[11px] text-gray-400 font-medium">AI 요약</span>
+                {/* Mobile-only: capture + open-tab buttons (iframe is hidden on mobile) */}
+                <div className="ml-auto flex items-center gap-1.5 md:hidden">
+                  <button
+                    onClick={handleCapture}
+                    disabled={capturing}
+                    className="flex items-center gap-1 text-[11px] font-medium text-white bg-purple-500 hover:bg-purple-600 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg px-2.5 py-1 transition-colors"
+                  >
+                    {capturing ? <span className="animate-pulse">캡처 중...</span> : <>📸 캡처</>}
+                  </button>
+                  <a
+                    href={job.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-medium text-gray-500 hover:text-gray-700 border border-gray-200 rounded-lg px-2.5 py-1 transition-colors"
+                  >
+                    열기 ↗
+                  </a>
+                </div>
               </div>
               <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
                 {/* Upload zone (always visible unless summary is done) */}
