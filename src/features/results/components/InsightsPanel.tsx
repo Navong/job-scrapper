@@ -68,13 +68,14 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
 
           {insights && (
             <div className="prose prose-sm max-w-none
-              [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-purple-900 [&>h2]:mt-4 [&>h2]:mb-1.5 [&>h2]:first:mt-0
-              [&>ul]:mt-1 [&>ul]:mb-3 [&>ul]:pl-5
-              [&>ul>li]:text-[13px] [&>ul>li]:text-gray-700 [&>ul>li]:leading-relaxed [&>ul>li]:mb-1
-              [&>p]:text-[13px] [&>p]:text-gray-700 [&>p]:leading-relaxed
-              [&>strong]:text-gray-800 [&>strong]:font-semibold
-              [&>ol]:mt-1 [&>ol]:mb-3 [&>ol]:pl-5
-              [&>ol>li]:text-[13px] [&>ol>li]:text-gray-700 [&>ol>li]:leading-relaxed [&>ol>li]:mb-1">
+              [&_h2]:text-[13px] [&_h2]:font-semibold [&_h2]:text-purple-900 [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2:first-child]:mt-0
+              [&_h3]:text-[13px] [&_h3]:font-semibold [&_h3]:text-gray-800 [&_h3]:mt-3 [&_h3]:mb-1
+              [&_ul]:mt-1 [&_ul]:mb-3 [&_ul]:pl-5
+              [&_ol]:mt-1 [&_ol]:mb-3 [&_ol]:pl-5
+              [&_li]:text-[13px] [&_li]:text-gray-700 [&_li]:leading-relaxed [&_li]:mb-1
+              [&_p]:text-[13px] [&_p]:text-gray-700 [&_p]:leading-relaxed
+              [&_strong]:text-gray-800 [&_strong]:font-semibold
+              [&_hr]:border-purple-100 [&_hr]:my-3">
               <ReactMarkdown>{insights}</ReactMarkdown>
             </div>
           )}

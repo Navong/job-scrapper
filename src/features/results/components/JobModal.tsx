@@ -145,12 +145,14 @@ export function JobModal({ job, onClose }: JobModalProps) {
 
             {!loading && !error && summary && (
               <div className="prose prose-sm max-w-none
-                [&>h2]:text-[13px] [&>h2]:font-semibold [&>h2]:text-gray-800 [&>h2]:mt-4 [&>h2]:mb-1.5 [&>h2]:first:mt-0
-                [&>ul]:mt-1 [&>ul]:mb-3 [&>ul]:pl-5
-                [&>ul>li]:text-[13px] [&>ul>li]:text-gray-600 [&>ul>li]:leading-relaxed [&>ul>li]:mb-0.5
-                [&>p]:text-[13px] [&>p]:text-gray-600 [&>p]:leading-relaxed
-                [&>hr]:border-gray-100 [&>hr]:my-3
-                [&>strong]:text-gray-700 [&>strong]:font-semibold">
+                [&_h2]:text-[13px] [&_h2]:font-semibold [&_h2]:text-gray-800 [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2:first-child]:mt-0
+                [&_h3]:text-[13px] [&_h3]:font-semibold [&_h3]:text-gray-700 [&_h3]:mt-3 [&_h3]:mb-1
+                [&_ul]:mt-1 [&_ul]:mb-3 [&_ul]:pl-5
+                [&_ol]:mt-1 [&_ol]:mb-3 [&_ol]:pl-5
+                [&_li]:text-[13px] [&_li]:text-gray-600 [&_li]:leading-relaxed [&_li]:mb-0.5
+                [&_p]:text-[13px] [&_p]:text-gray-600 [&_p]:leading-relaxed
+                [&_hr]:border-gray-100 [&_hr]:my-3
+                [&_strong]:text-gray-700 [&_strong]:font-semibold">
                 <ReactMarkdown>{summary}</ReactMarkdown>
               </div>
             )}
