@@ -34,7 +34,8 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     // Optimistic update
     setSavedUrls((prev) => {
       const s = new Set(prev);
-      next ? s.add(job.url) : s.delete(job.url);
+      if (next) s.add(job.url);
+      else s.delete(job.url);
       return s;
     });
     try {
@@ -47,14 +48,23 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
         // Revert on failure
         setSavedUrls((prev) => {
           const s = new Set(prev);
-          next ? s.delete(job.url) : s.add(job.url);
+          if (next) s.delete(job.url);
+          else s.add(job.url);
           return s;
         });
+      } else if (next) {
+        // Fire-and-forget: pre-generate summary so insights load fast later
+        fetch("/api/summarize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: job.url, title: job.title, company: job.company }),
+        }).catch(() => {});
       }
     } catch {
       setSavedUrls((prev) => {
         const s = new Set(prev);
-        next ? s.delete(job.url) : s.add(job.url);
+        if (next) s.delete(job.url);
+        else s.add(job.url);
         return s;
       });
     }

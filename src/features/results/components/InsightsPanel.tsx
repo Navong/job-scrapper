@@ -18,21 +18,24 @@ export function InsightsPanel({ savedCount }: { savedCount: number }) {
     runAnalysis(false);
   }
 
-  function runAnalysis(force: boolean) {
+  async function runAnalysis(force: boolean) {
     setLoading(true);
     setError(null);
-    fetch(`/api/insights${force ? "?force=true" : ""}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.error === "no_summaries") {
-          setError("저장된 공고의 AI 요약이 없습니다. 공고 카드에서 먼저 요약을 실행하세요.");
-        } else {
-          setInsights(d.insights);
-          setJobCount(d.jobCount);
-        }
-      })
-      .catch(() => setError("분석 중 오류가 발생했습니다."))
-      .finally(() => setLoading(false));
+    try {
+      const d = await fetch(`/api/insights${force ? "?force=true" : ""}`).then((r) => r.json());
+      if (d.error === "no_saved_jobs") {
+        setError("저장된 공고가 없습니다.");
+      } else if (d.error === "no_summaries") {
+        setError("아직 요약이 생성되지 않았습니다. 공고를 저장하면 자동으로 요약이 생성됩니다.");
+      } else {
+        setInsights(d.insights);
+        setJobCount(d.jobCount);
+      }
+    } catch {
+      setError("분석 중 오류가 발생했습니다.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   if (savedCount === 0) return null;

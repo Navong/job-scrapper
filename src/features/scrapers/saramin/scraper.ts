@@ -1,7 +1,6 @@
 import { httpClient } from "../httpClient";
 import { rateLimiter } from "../rateLimiter";
 import { parseSaraminHtml } from "./htmlParser";
-import { fetchSaraminApi } from "./apiClient";
 import { SARAMIN } from "./selectors";
 import { extractJobsFromText } from "../llm/textExtractor";
 import { extractJobsFromScreenshot } from "../llm/visionExtractor";
@@ -15,15 +14,6 @@ export async function scrapeSaramin(
   const { keyword, page = 1 } = params;
 
   try {
-    // Use official API if key is set
-    if (process.env.SARAMIN_API_KEY) {
-      await rateLimiter.throttle("oapi.saramin.co.kr");
-      const { jobs, totalCount } = await fetchSaraminApi(keyword, page);
-      if (jobs.length > 0) {
-        return { site: "saramin", jobs, totalCount, page, error: null };
-      }
-    }
-
     const url = SARAMIN.SEARCH_URL
       .replace("{keyword}", encodeURIComponent(keyword))
       .replace("{page}", String(page));
